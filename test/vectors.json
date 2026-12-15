@@ -1,0 +1,12 @@
+{
+  "source": "The test suite of the Altegio platform for its webhook signer and its partner link signer; public test fixtures, not credentials",
+  "webhooks": [
+    {"secret":"whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","id":"msg_p5jXN8AQM9LWM0D4loKWxJek","timestamp":1614265330,"body":"{\"test\": 2432232314}","signature":"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="},
+    {"secret":"whsec_RSMfutMthCHHz+7jJkKn4zYyVPG/I/Th739hMkivZJc=","id":"evt_0196f0c2a1b27c3d8e9f0a1b2c3d4e5f","timestamp":1793782805,"body":"{\"type\":\"installation.created\",\"created_at\":\"2026-11-04T09:00:05Z\",\"data\":{\"marketplace_app_id\":48213,\"location_id\":760920}}","signature":"v1,KWH991i1a8Wk8HmCVXEZWrwIMgBcBqEIZmHthuN6y9k="}
+  ],
+  "links": [
+    {"payload":"setup.90211,90215","signature":"adc17f4d9064e095e5d0327823626985cb47e71a3b96346c733300f705efde6c"},
+    {"payload":"frame.90211.12345.1795766400","signature":"9b88d7a95130f80e7e5aeed6c2d706ed3dcf894f0c8600dacc916c029361c35c"},
+    {"payload":"setup.90211.12345.1795766400","signature":"53abaa30a36a598da6efdc7f76fba082b68df2443706586ffd3ee58fc127c11e"}
+  ]
+}

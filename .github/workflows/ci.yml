@@ -1,0 +1,31 @@
+name: Starter checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.0'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run scan
+      - name: Self-check with ephemeral synthetic settings
+        shell: bash
+        run: |
+          export ALTEGIO_APP_ID=42
+          export ALTEGIO_TOKEN_MODE=fake
+          export ALTEGIO_WEBHOOK_SECRET="$(node -e "process.stdout.write('whsec_'+require('node:crypto').randomBytes(32).toString('base64'))")"
+          npm run check -- --json
+  portal-map:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.0'
+      - run: npm run refresh-map -- --check

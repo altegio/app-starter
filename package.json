@@ -1,0 +1,14 @@
+{
+  "name": "@altegio/app-starter", "version": "0.1.0", "private": true,
+  "description": "Local-first Altegio Marketplace v3 app starter", "license": "MIT", "type": "module",
+  "engines": {"node": ">=22.15.0 <23"},
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --experimental-strip-types --env-file-if-exists=.env src/main.ts",
+    "starter": "node --disable-warning=ExperimentalWarning --experimental-strip-types --env-file-if-exists=.env cli/starter.ts",
+    "check": "npm run starter -- check", "send-test-event": "npm run starter -- send-test-event", "send-event": "npm run send-test-event --",
+    "probe": "npm run starter -- probe", "refresh-map": "npm run starter -- refresh-map",
+    "test": "tsc --noEmit && node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./test/network-guard.mjs --test test/*.test.ts",
+    "scan": "node cli/scan.mjs"
+  },
+  "devDependencies": {"@types/node": "22.15.30", "typescript": "5.8.3"}
+}
