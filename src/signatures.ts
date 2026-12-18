@@ -16,19 +16,30 @@ export function verifyWebhook(key: Buffer, headers: Record<string, string | stri
   const expected = webhookSignature(key,id,ts,body);
   if (!candidates.some(s => equal(s, expected))) throw new SafeError('invalid_signature');
 }
-export function verifyLink(key: Buffer, query: URLSearchParams, kind: 'setup'|'frame', now = Math.floor(Date.now()/1000), maxAgeSeconds = 43200): number[] {
-  for (const name of ['location_ids','location_id','user_id','timestamp','signature']) if (query.getAll(name).length > 1) throw new SafeError('invalid_link');
+export function verifyLink(key: Buffer, raw: string, kind: 'setup'|'frame', now = Math.floor(Date.now()/1000), maxAgeSeconds = 43200): number[] {
+  const query = new URLSearchParams(raw);
+  const fields = ['location_id','user_id','timestamp','signature'];
+  if (kind === 'setup') fields.push('location_ids');
+  else fields.push('entity_type','entity_id','lang','user_team_member_id');
+  for (const name of fields) if (query.getAll(name).length > 1) throw new SafeError('invalid_link');
   const ids = (query.get(kind === 'setup' ? 'location_ids' : 'location_id') || '').split(',');
   if (!ids.every(positiveId) || (kind === 'frame' && ids.length !== 1)) throw new SafeError('invalid_link');
   const canonical = [...new Set(ids.map(Number))].sort((a,b)=>a-b).join(',');
   if (canonical !== ids.join(',')) throw new SafeError('invalid_link');
-  let payload = `${kind}.${canonical}`;
+  let payload = `setup.${canonical}`;
   if (kind === 'frame' || query.has('user_id') || query.has('timestamp')) {
     const user = query.get('user_id'), timestamp = query.get('timestamp');
     if (!positiveId(user) || !positiveId(timestamp)) throw new SafeError('invalid_link');
     if (now - Number(timestamp) > maxAgeSeconds || Number(timestamp) - now > 300) throw new SafeError('timestamp_out_of_range');
-    payload += `.${user}.${timestamp}`;
+    if (kind === 'setup') payload += `.${user}.${timestamp}`;
   }
-  if (!equal(query.get('signature') || '', sign(key, payload))) throw new SafeError('invalid_signature');
+  const signature = query.get('signature') || '';
+  if (kind === 'frame') {
+    const at = raw.lastIndexOf('&signature=');
+    if (!query.get('entity_type') || at < 0 || raw.slice(at) !== '&signature='+signature) throw new SafeError('invalid_link');
+    // URLSearchParams would change the bytes signed by Altegio (for example %20 to +).
+    payload = 'frame.' + raw.slice(0,at);
+  }
+  if (!equal(signature, sign(key, payload))) throw new SafeError('invalid_signature');
   return ids.map(Number);
 }

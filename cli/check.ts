@@ -5,7 +5,7 @@ import { Store } from '../src/store/index.ts';
 import { createApp } from '../src/server.ts';
 import type { Config } from '../src/config.ts';
 import { signingKey } from '../src/config.ts';
-import { sign, webhookSignature } from '../src/signatures.ts';
+import { sign, verifyLink, webhookSignature } from '../src/signatures.ts';
 import { sendSample } from './samples.ts';
 import { checkRules } from './map.ts';
 import { SafeError, safeError } from '../src/errors.ts';
@@ -23,6 +23,12 @@ export async function selfCheck(config: Config, only?: string): Promise<Check[]>
   if (!only || only==='vectors') {
     for (const [i,v] of vectors.webhooks.entries()) await check(`vectors.webhook.${i}`,'vectors',()=>assert(webhookSignature(signingKey(v.secret),v.id,v.timestamp,v.body)===v.signature,'Webhook reference mismatch: sign id.timestamp.raw_body with decoded key.'));
     for (const [i,v] of vectors.links.entries()) await check(`vectors.link.${i}`,'vectors',()=>assert(sign(signingKey(vectors.webhooks[0].secret),v.payload)===v.signature,'Partner link reference mismatch.'));
+    await check('vectors.frame','vectors',()=>{
+      const frame=vectors.links.find((v:{payload:string})=>v.payload.startsWith('frame.'));
+      const raw=frame.payload.slice('frame.'.length)+'&signature='+frame.signature;
+      const ids=verifyLink(signingKey(vectors.webhooks[0].secret),raw,'frame',1795766430);
+      assert(ids.length===1 && ids[0]===90211,'Client frame reference mismatch.');
+    });
   }
   if (!only || only==='samples') await check('samples.instance','samples',async()=> {
     const temp=mkdtempSync(join(process.cwd(),'.check-'));

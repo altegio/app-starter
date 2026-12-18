@@ -6,7 +6,7 @@
   ],
   "links": [
     {"payload":"setup.90211,90215","signature":"adc17f4d9064e095e5d0327823626985cb47e71a3b96346c733300f705efde6c"},
-    {"payload":"frame.90211.12345.1795766400","signature":"9b88d7a95130f80e7e5aeed6c2d706ed3dcf894f0c8600dacc916c029361c35c"},
+    {"payload":"frame.location_id=90211&user_id=12345&timestamp=1795766400&entity_type=client&entity_id=7&lang=en&user_team_member_id=15","signature":"ca07086c2e5a35277f5a62de4d68994121346021b9fce8feff7a11cfbb687cf4"},
     {"payload":"setup.90211.12345.1795766400","signature":"53abaa30a36a598da6efdc7f76fba082b68df2443706586ffd3ee58fc127c11e"}
   ]
 }

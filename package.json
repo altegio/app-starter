@@ -8,6 +8,7 @@
     "check": "npm run starter -- check", "send-test-event": "npm run starter -- send-test-event", "send-event": "npm run send-test-event --",
     "probe": "npm run starter -- probe", "refresh-map": "npm run starter -- refresh-map",
     "test": "tsc --noEmit && node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./test/network-guard.mjs --test test/*.test.ts",
+    "check:portal": "node --disable-warning=ExperimentalWarning --experimental-strip-types cli/portal.mjs",
     "scan": "node cli/scan.mjs"
   },
   "devDependencies": {"@types/node": "22.15.30", "typescript": "5.8.3"}

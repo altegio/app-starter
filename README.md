@@ -83,11 +83,12 @@ A Marketplace v3 application declares the places where Altegio opens its page in
 a frame through the API: the actions that list and save the frame places of an
 application, marked `preview` in the API description.
 `/frames/client` is a page for the client tab. It has **not** been checked inside
-Altegio: this starter's checks open it on your computer only. It verifies
-`location_id`, `user_id`, `timestamp`, `signature`, with a separate link window, then
-shows the local installation state or a refusal reason. `entity_type` and
-`entity_id` are unsigned and ignored. Neither frame nor setup signatures prove who
-is currently using the browser; they are not user authentication.
+Altegio: this starter's checks open it on your computer only. It checks the signature over the entire
+query before the final `&signature=`, including `entity_type`, `entity_id`
+when present and any custom parameters. It checks the link age and shows only
+the local installation state or a refusal reason. A signed link can be copied.
+Authenticate the person and check their access to the object and Location
+before displaying any data or allowing changes.
 
 If you replace `/frames/client`, post `{type:"iframe_ready",payload:null}` to the
 exact ERP origin after `load` and keep repeating briefly (every 250 ms for 5 s).
@@ -206,7 +207,10 @@ else in this section is tested only with injected fake responses.
 `setup.<ids>` (installation response, no expiry), and the newer app-page form
 `setup.<ids>.<user_id>.<timestamp>` (enforces the link window). It displays only
 connection states, without reading or changing Location data. `/frames/client`
-verifies `frame.<location_id>.<user_id>.<timestamp>` with the same webhook key.
+uses the same webhook key for `frame.` followed by the raw query before the
+final signature, without `?`. Preserve parameter order and percent encoding at
+every proxy. Rebuilding the query with `URLSearchParams` breaks signatures.
+The old three-field frame signature is rejected. See the [verification example](https://developer.alteg.io/en/developers/app-screens#check-the-link-on-your-server).
 
 The reference vectors in `test/vectors.json` come from the test suite of the
 Altegio platform: two vectors for its webhook signer and three link vectors for
@@ -283,7 +287,7 @@ Settings are supplied through environment variables:
 | FAKE_SCOPES | Empty; synthetic granted scopes in fake mode |
 | HOST, PORT | `127.0.0.1`, `3000` |
 | DATABASE_PATH | `./data/app.db` |
-| CAPABILITY_MAP_URL | Provisional `https://developer.alteg.io/agents/capability-map.compact.md` |
+| CAPABILITY_MAP_URL | Step 3 of `https://developer.alteg.io/en/agents/start.md` by default. Override with a trusted compact Markdown URL. |
 
 `ALTEGIO_LOCATION_ID` limits the process to one test Location. Events of other
 Locations are still verified, saved and acknowledged, but their handlers stay
@@ -353,9 +357,22 @@ npm run refresh-map
 npm run refresh-map -- --check
 ```
 
-The proposed portal endpoint currently returns **404: not published yet**;
-publication is expected no earlier than 2026-12-11. The map block is empty with a
-valid hash, not an invented map. A 404 is a reported skip; other network/HTTP errors
-fail. Once published, `--check` fails on any content difference. Offline `check`
-verifies markers/hash/size and skips freshness. CI has a separate network-enabled
-map-freshness job. Set CAPABILITY_MAP_URL if the publisher chooses another URL.
+The default source is the [coding agent guide](https://developer.alteg.io/en/agents/start.md).
+Review the generated diff in `AGENTS.md` before committing it. A missing section,
+HTTP error or content mismatch fails CI. Offline `check` verifies the block,
+hash and size. Set `CAPABILITY_MAP_URL` only for a trusted standalone Markdown map.
+
+### When the API changes
+
+Run `npm run check:portal` to compare the frame example, token exchange,
+installation reads, client probe and installation events with the published
+portal. CI runs this on pushes, pull requests and daily. The check compares
+the documented subset used here. It makes no authenticated API calls.
+
+For an unpublished revision, run
+`npm run check:portal -- /path/to/app-screens.md /path/to/openapi.json`
+with the Business Management schema in JSON. For a signing change, get the
+reference query and signature from the platform signer tests. Update the
+fixture, HTTP cases and guide together. Run `npm test` before updating the
+starter revision checked by the portal. Publish migration instructions before
+a breaking change reaches users.

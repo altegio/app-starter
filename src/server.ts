@@ -73,7 +73,9 @@ export function createApp(config: Config, store: Store, log: (row: object)=>void
           reply(status,page.html,true);
         };
         try {
-          const ids = verifyLink(config.key,url.searchParams,frame?'frame':'setup',undefined,config.linkMaxAgeSeconds);
+          const target = req.url || '';
+          const raw = target.includes('?') ? target.slice(target.indexOf('?')+1) : '';
+          const ids = verifyLink(config.key,raw,frame?'frame':'setup',undefined,config.linkMaxAgeSeconds);
           pageReply(200,ids.map(id=>{ const state=store.state(id); return `Location ${id}: ${state.uncertain ? 'uncertain' : state.state}`; }).join('\n'));
         } catch(e) { pageReply(401, e instanceof SafeError ? e.code : 'invalid_link'); }
         return;

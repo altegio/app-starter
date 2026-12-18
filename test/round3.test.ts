@@ -77,9 +77,10 @@ test('accepted and refused client frames return HTML, ready messages and securit
     apply(store);store.forLocation(1).put('private','PRIVATE_CANARY');
     const ts=Math.floor(Date.now()/1000);
     for(const accepted of [true,false]) {
-      const signature=accepted?sign(cfg.key,`frame.1.2.${ts}`):'bad';
+      const raw=`location_id=1&user_id=2&timestamp=${ts}&entity_type=client&entity_id=7&tab=PRIVATE_CANARY`;
+      const signature=accepted?sign(cfg.key,'frame.'+raw):'bad';
       const headers: Record<string,string>={};let status=0,html='';
-      app.server.emit('request',{method:'GET',url:`/frames/client?location_id=1&user_id=2&timestamp=${ts}&signature=${signature}&entity_id=PRIVATE_CANARY`},{setHeader:(key:string,value:string)=>headers[key]=value,writeHead:(code:number,values:Record<string,string>)=>{status=code;Object.assign(headers,values);},end:(body:string)=>html=body});
+      app.server.emit('request',{method:'GET',url:`/frames/client?${raw}&signature=${signature}`},{setHeader:(key:string,value:string)=>headers[key]=value,writeHead:(code:number,values:Record<string,string>)=>{status=code;Object.assign(headers,values);},end:(body:string)=>html=body});
       assert.equal(status,accepted?200:401);
       assert.equal(headers['Content-Type'],'text/html; charset=utf-8');
       assert.ok(html.includes(accepted?'<pre>Location 1: active</pre>':'<pre>invalid_signature</pre>'));

@@ -13,11 +13,16 @@ import { settings, running, apply, event } from './helpers.ts';
 // @ts-expect-error Scanner is deliberately dependency-free JavaScript.
 import { scan } from '../cli/scan.mjs';
 
+function userLink(key:Buffer,kind:string,id:number,ts:number) {
+  const raw=kind==='frame'?`location_id=${id}&user_id=2&timestamp=${ts}&entity_type=client&entity_id=7`:`location_ids=${id}&user_id=2&timestamp=${ts}`;
+  return raw+'&signature='+sign(key,kind==='frame'?'frame.'+raw:`setup.${id}.2.${ts}`);
+}
+
 test('link window boundaries for frame and user setup; configurable age',()=>{
   const cfg=settings(),now=100000;
   for(const kind of ['frame','setup'] as const) for(const age of [43200,43201,-300,-301]) {
     const ts=now-age;
-    const query=new URLSearchParams({[kind==='frame'?'location_id':'location_ids']:'1',user_id:'2',timestamp:String(ts),signature:sign(cfg.key,`${kind}.1.2.${ts}`)});
+    const query=userLink(cfg.key,kind,1,ts);
     if(age>43200 || age < -300) assert.throws(()=>verifyLink(cfg.key,query,kind,now),/timestamp_out_of_range/);
     else assert.deepEqual(verifyLink(cfg.key,query,kind,now),[1]);
     if(age===43200) assert.throws(()=>verifyLink(cfg.key,query,kind,now,3600),/timestamp_out_of_range/);
@@ -38,7 +43,7 @@ test('frame and setup show all local states and CSP, never stored data',async()=
     for(const [id,state] of [[1,'active'],[2,'frozen'],[3,'deleted'],[4,'unknown'],[5,'uncertain']] as const) {
       for(const kind of ['frame','setup']) {
         const ts=Math.floor(Date.now()/1000)-3600;
-        const q=new URLSearchParams({[kind==='frame'?'location_id':'location_ids']:String(id),user_id:'2',timestamp:String(ts),signature:sign(r.cfg.key,`${kind}.${id}.2.${ts}`)});
+        const q=userLink(r.cfg.key,kind,id,ts);
         const res=await fetch(r.base+(kind==='frame'?'/frames/client':'/setup')+'?'+q);
         assert.equal(res.status,200);const text=await res.text();
         if(kind==='frame') assert.ok(text.includes(`<pre>Location ${id}: ${state}</pre>`));
@@ -50,7 +55,7 @@ test('frame and setup show all local states and CSP, never stored data',async()=
     r.cfg.linkMaxAgeSeconds=60;
     for(const kind of ['frame','setup']) {
       const ts=Math.floor(Date.now()/1000)-120;
-      const q=new URLSearchParams({[kind==='frame'?'location_id':'location_ids']:'1',user_id:'2',timestamp:String(ts),signature:sign(r.cfg.key,`${kind}.1.2.${ts}`)});
+      const q=userLink(r.cfg.key,kind,1,ts);
       assert.equal((await fetch(r.base+(kind==='frame'?'/frames/client':'/setup')+'?'+q)).status,401);
     }
     r.cfg.erpOrigins=['https://erp.example','https://other.example'];
