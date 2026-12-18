@@ -79,9 +79,8 @@ reading decides the state after the sample, so use `--no-expect` there. A real p
 claimed by this repository's offline tests. Platform deployment, v3 preview/access
 flags, Location subscription, grants and acting-user permissions can still block it.
 
-A Marketplace v3 application declares the places where Altegio opens its page in
-a frame through the API: the actions that list and save the frame places of an
-application, marked `preview` in the API description.
+Choose the place and set the page URL under **Altegio interfaces** in
+Developer Hub. The API actions that list and save frame places are in `preview`.
 `/frames/client` is a page for the client tab. It has **not** been checked inside
 Altegio: this starter's checks open it on your computer only. It checks the signature over the entire
 query before the final `&signature=`, including `entity_type`, `entity_id`
@@ -96,8 +95,9 @@ Otherwise the ERP keeps the tab hidden. Redirecting to another host breaks the
 origin check. `ALTEGIO_ERP_ORIGINS` entries are also message targets: use exact
 origins, since a wildcard pattern can never receive a message.
 
-Signed frame and user setup links carry the ERP page-load time: a card may open
-hours later. `ALTEGIO_LINK_MAX_AGE_SECONDS` defaults to 43200 (12 hours back),
+Altegio timestamps each frame link when the place opens. Reopen the place
+to get a fresh link. For frames and user setup links,
+`ALTEGIO_LINK_MAX_AGE_SECONDS` defaults to 43200 (12 hours back),
 with at most 300 seconds in the future. Webhooks retain ±300 seconds. These pages
 show no Location data; an app that shows data must authenticate the user itself
 and choose its own window. Both pages send CSP `frame-ancestors` using

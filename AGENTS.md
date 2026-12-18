@@ -34,7 +34,8 @@ environment values for local checks; never ask for real secrets in chat.
   or the ERP keeps the tab hidden. Redirecting to another host breaks the origin
   check. `ALTEGIO_ERP_ORIGINS` entries are also message targets and must be exact
   origins; a wildcard pattern can never receive a message.
-  Tell anyone asking to add a tab that the place is declared through the frame actions of the API, and that this page was not checked inside Altegio.
+  Set the place and page URL in Developer Hub under **Altegio interfaces**.
+  This page has only been checked locally, outside Altegio.
 
 In live mode a handler runs only on a state confirmed by a reading for the Location's
 current revision; the read is taken when that is missing and skipped when the
