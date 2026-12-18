@@ -15,6 +15,33 @@ test('R4: both platform webhook reference vectors and all three partner-link vec
   for(const v of vectors.webhooks) assert.equal(webhookSignature(signingKey(v.secret),v.id,v.timestamp,v.body),v.signature);
   for(const v of vectors.links) assert.equal(sign(signingKey(vectors.webhooks[0].secret),v.payload),v.signature);
 });
+test('ERP client frame reference reaches the HTTP handler and binds the entire raw query',async t=>{
+  const r=await running();
+  try {
+    r.cfg.key=signingKey(vectors.webhooks[0].secret);
+    t.mock.method(Date,'now',()=>1795766430000);
+    const {payload,signature}=vectors.links.find((v:{payload:string})=>v.payload.startsWith('frame.'));
+    const raw=payload.slice('frame.'.length);
+    const link=raw+'&signature='+signature;
+    const get=(query:string)=>fetch(r.base+'/frames/client?'+query);
+    const response=await get(link);
+    assert.equal(response.status,200);
+    assert.match(await response.text(),/Location 90211: unknown/);
+    const signed=(q:string)=>q+'&signature='+sign(r.cfg.key,'frame.'+q);
+    const custom=signed('tab=client%20notes%2fA&'+raw);
+    assert.equal((await get(custom)).status,200);
+    for(const bad of [
+      link.replace('user_id=12345','user_id=12346'),link.replace('entity_id=7','entity_id=8'),link.replace('lang=en','lang=pt'),
+      link.replace('user_team_member_id=15','user_team_member_id=17'),
+      custom.replace('%20','+'),custom.replace('%2f','%2F'),
+      link.replace('entity_type=client&entity_id=7','entity_id=7&entity_type=client'),
+      link+'&extra=1',link+'&signature='+signature,raw,
+      signed(raw+'&%65ntity_id=8'),signed('signature=bad&'+raw),
+      signed(raw.replace('&entity_type=client','')),
+      raw+'&signature='+sign(r.cfg.key,'frame.90211.12345.1795766400'),
+    ]) assert.equal((await get(bad)).status,401,bad);
+  } finally {await r.close();}
+});
 test('R2/R11: raw bytes, inclusive ±300 seconds, multiple signatures, secret rotation',()=>{
   const key=randomBytes(32),body=Buffer.from('{ "test": 1 }');
   for(const offset of [-301,-300,0,300,301]) {
@@ -92,7 +119,7 @@ test('R3: inbox and pending handlers survive restart; failed handler remains ret
     assert.equal(calls,2);assert.equal(store.pending().length,0);assert.equal(apply(store).status,'duplicate');store.close();
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
-test('R6 and client tab: valid signatures, refusal, age, no canary; unsigned entity ignored',async()=>{
+test('R6 and client tab: valid signatures, refusal, age, no canary',async()=>{
   const r=await running();
   try {
     apply(r.store);r.store.forLocation(1).put('secret','PRIVATE_CANARY');
@@ -100,14 +127,16 @@ test('R6 and client tab: valid signatures, refusal, age, no canary; unsigned ent
     assert.equal(await setup.text(),'Location 1: active');
     assert.equal((await fetch(`${r.base}/setup?location_ids=1&signature=bad`)).status,401);
     const now=Math.floor(Date.now()/1000);
-    for(const [timestamp,sig,status] of [[now,sign(r.cfg.key,`frame.1.123.${now}`),200],[now,'bad',401],[now-43201,sign(r.cfg.key,`frame.1.123.${now-43201}`),401]] as const) {
-      const response=await fetch(`${r.base}/frames/client?location_id=1&user_id=123&timestamp=${timestamp}&signature=${sig}&entity_id=PRIVATE_CANARY`);
+    for(const [timestamp,valid,status] of [[now,true,200],[now,false,401],[now-43201,true,401]] as const) {
+      const raw=`location_id=1&user_id=123&timestamp=${timestamp}&entity_type=client&entity_id=7`;
+      const sig=valid?sign(r.cfg.key,'frame.'+raw):'bad';
+      const response=await fetch(`${r.base}/frames/client?${raw}&signature=${sig}`);
       assert.equal(response.status,status);const text=await response.text();assert.ok(!text.includes('PRIVATE_CANARY'));if(status===200) assert.ok(text.includes('<pre>Location 1: active</pre>'));
     }
     const signedSetup=`location_ids=1&user_id=123&timestamp=${now}&signature=${sign(r.cfg.key,`setup.1.123.${now}`)}`;
     assert.equal((await fetch(r.base+'/setup?'+signedSetup)).status,200);
-    assert.throws(()=>verifyLink(r.cfg.key,new URLSearchParams('location_ids=2,1&signature=bad'),'setup'),/invalid_link/);
-    assert.throws(()=>verifyLink(r.cfg.key,new URLSearchParams(signedSetup+'&user_id=999'),'setup'),/invalid_link/);
+    assert.throws(()=>verifyLink(r.cfg.key,'location_ids=2,1&signature=bad','setup'),/invalid_link/);
+    assert.throws(()=>verifyLink(r.cfg.key,signedSetup+'&user_id=999','setup'),/invalid_link/);
   } finally {await r.close();}
 });
 test('R12/R13: complete self-check, all samples and rule checks',async()=>{

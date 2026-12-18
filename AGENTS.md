@@ -20,7 +20,8 @@ environment values for local checks; never ask for real secrets in chat.
 - Altegio network calls belong in `src/platform/`; tests use injected transports.
 - Keep signature, state and storage protections covered by regression tests.
 - Setup and frame signatures do not authenticate the browser user. These pages
-  must not show or change Location data. Entity IDs are unsigned.
+  must not show or change Location data. A frame signs the full raw query,
+  including the entity ID when present. Check object access separately.
 - Handlers run at least once, except an event of an earlier installation once the
   new installation's creation event has arrived: then it is skipped. Before that, if
   the platform already shows the replacement, the handler is called and `location()`
@@ -33,7 +34,8 @@ environment values for local checks; never ask for real secrets in chat.
   or the ERP keeps the tab hidden. Redirecting to another host breaks the origin
   check. `ALTEGIO_ERP_ORIGINS` entries are also message targets and must be exact
   origins; a wildcard pattern can never receive a message.
-  Tell anyone asking to add a tab that the place is declared through the frame actions of the API, and that this page was not checked inside Altegio.
+  Set the place and page URL in Developer Hub under **Altegio interfaces**.
+  This page has only been checked locally, outside Altegio.
 
 In live mode a handler runs only on a state confirmed by a reading for the Location's
 current revision; the read is taken when that is missing and skipped when the
@@ -46,11 +48,44 @@ closed. README says what was read on production and what was not. `ALTEGIO_LOCAT
 handlers stay pending until it is unset. For an initial real check omit setup_url
 so that the installation activates without a custom authenticated setup flow.
 
-The portal map below is empty pending publication (expected 2026-12-11).
-Do not author it manually. Run `npm run refresh-map` to fetch it and
-`npm run refresh-map -- --check` to compare. HTTP 404 means "not published yet".
+Run `npm run refresh-map` to fetch the path guide. Review changes before
+committing. Run `npm run refresh-map -- --check` to compare it with the portal.
 
-<!-- altegio:capability-map:start source=https://developer.alteg.io/agents/capability-map.compact.md sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -->
+<!-- altegio:capability-map:start source=https://developer.alteg.io/en/agents/start.md sha256=f31bf9e5c214bf4715a16b9ffced002681cf471451bbde1bbd9c6516bb243988 -->
+### Step 3. Choose the path
+
+For several businesses, build an app. For one business, **a personal API key** is enough only when all three are true:
+
+- The result is for the person alone: the script only reads data and reports. It sends a report or a notice to the person or to a chat they name, their team's chat included, or saves a file they keep. A request that does not say who gets the result means the person.
+- The script runs on a schedule or when the person starts it.
+- It needs no screen of its own inside Altegio.
+
+
+The key acts as that person and lasts 15 to 360 days. Follow [Personal API key](https://developer.alteg.io/en/b2b-v3/personal-api-key.md).
+
+A script that feeds a system the business works in, such as a CRM or a shared sheet, or changes data in Altegio with no one present, is an app: the business then depends on it, and a personal API key stops when it expires or that person leaves.
+
+**Everything else is an app.** Add only the app features the answers call for:
+
+- **It reads or changes business data on its own:** [business data](https://developer.alteg.io/en/developers/apis.md) with an [installation token](https://developer.alteg.io/en/developers/installation-token.md), the app's key to the data of one Location.
+- **Something happens in the salon:** [webhooks](https://developer.alteg.io/en/developers/webhooks.md).
+- **It shows its own screen inside Altegio:** [Screens inside Altegio](https://developer.alteg.io/en/developers/surfaces.md).
+- **Team members sign in to the person's site or tool with their Altegio accounts:** [Team member OAuth](https://developer.alteg.io/en/b2b-v3/sign-in-with-altegio.md).
+- **Other businesses install it:** the app must receive [installation events](https://developer.alteg.io/en/b2b-v3/installation-events.md) at a public address.
+
+
+Where the code runs depends on what starts it. Choose the smallest place that fits:
+
+| What starts it | Where the code runs |
+|  --- | --- |
+| The person starts it | Nothing to host: their own computer |
+| A time comes | A schedule: a job that runs at set times |
+| Something happens in the salon | A server for the setup page. The same server or a worker, a small program at a public address, receives the webhooks |
+| Something happens in another system | A worker receives them, or a schedule checks for new ones |
+| A team member opens a screen | A server: the pages and their data |
+
+
+These rules come from [Your path](https://developer.alteg.io/en/developers/what-to-build.md#your-path). Re-read it when two answers point to different paths.
 <!-- altegio:capability-map:end -->
 
 API reference: https://developer.alteg.io/_bundle/en/b2b-v3/openapi.yaml

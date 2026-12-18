@@ -19,10 +19,11 @@ async function cli(args: string[], env: NodeJS.ProcessEnv, cwd=root, preload: st
 }
 function syntheticEnv() { const cfg=settings();return {ALTEGIO_APP_ID:'42',ALTEGIO_WEBHOOK_SECRET:'whsec_'+cfg.key.toString('base64'),ALTEGIO_TOKEN_MODE:'fake',ALTEGIO_LOCATION_ID:''}; }
 
-test('R12: CLI working starter plus three deliberately broken copies: key, duplicate, order',async()=>{
+test('R12: CLI working starter plus deliberately broken copies: key, frame, duplicate, order',async()=>{
   const env=syntheticEnv();
   const good=await cli(['check','--json'],env);assert.equal(good.code,0,good.out);assert.equal(JSON.parse(good.out).summary.failed,0);
   const variants=[
+    {file:'src/signatures.ts',from:"'frame.' + raw.slice(0,at)",to:"'frame.' + canonical",id:'vectors.frame'},
     {file:'src/signatures.ts',from:"createHmac('sha256', key).update(`${id}.${timestamp}.`)",to:"createHmac('sha256', Buffer.from('wrong-key')).update(`${id}.${timestamp}.`)",id:'vectors.webhook.0'},
     {file:'src/store/index.ts',from:"if (existing) { this.#db.exec('COMMIT');",to:"if (existing) { this.#db.prepare(\"UPDATE inbox SET handler='pending' WHERE id=?\").run(id); this.#db.exec('COMMIT');",id:'samples.negative.duplicate'},
     {file:'src/state.ts',from:"D >= C ? 'deleted'",to:"D >= C && events.at(-1)?.type !== 'installation.created' ? 'deleted'",id:'samples.order.created-after-deleted'}
@@ -68,11 +69,16 @@ test('configuration, CLI failures and probe without settings return safe nonzero
   ];
   for(const [args,settings,code] of cases) {const result=await cli(args,settings);assert.equal(result.code,code,result.out);assert.equal(JSON.parse(result.out).ok,false);assert.ok(!result.out.includes('DO_NOT_ECHO'));assert.ok(!result.out.includes(env.ALTEGIO_WEBHOOK_SECRET));}
 });
-test('R16: map corruption, 404 skip, published mismatch and HTML refusal',async()=>{
+test('R16: map corruption, 404 failure, published mismatch and HTML refusal',async()=>{
   assert.throws(()=>checkRules('broken'),/edited by hand/);
   assert.throws(()=>checkRules(readFileSync('AGENTS.md','utf8').replace('<!-- altegio:capability-map:end -->','hand edit\n<!-- altegio:capability-map:end -->')),/edited by hand/);
-  assert.deepEqual(await refreshMap(true,async()=>new Response('',{status:404})),{status:'skip',message:'not published yet'});
-  await assert.rejects(refreshMap(true,async()=>new Response('Published map\n')),/differs from portal/);
+  await assert.rejects(refreshMap(true,async()=>new Response('',{status:404})),/HTTP 404/);
+  const map=checkRules()[3];
+  const page='### Step 2. First\n'+map+'\n### Step 4. Next\n';
+  assert.equal((await refreshMap(true,async()=>new Response(page))).status,'pass');
+  await assert.rejects(refreshMap(true,async()=>new Response(page.replace('Step 4.','Step 5.'))),/Missing app paths/);
+  await assert.rejects(refreshMap(true,async()=>new Response(page.replace('Step 4.','Updated\n### Step 4.'))),/differs from portal/);
+  await assert.rejects(refreshMap(true,async()=>new Response('Published map\n')),/Missing app paths/);
   await assert.rejects(refreshMap(true,async()=>new Response('<html>error</html>')),/not a compact/);
 });
 test('loopback restriction and outbound socket guard',async()=>{
